@@ -14,6 +14,7 @@ public class GameData
     public Dictionary<string, StorageItemData[]> storageItems;
 
     public float timeOfDay;
+    public int daysCounter;
 
     // Notes, conclusions and tasks of the current chapter.
     public KopliSoft.Investigation.CaseFileState investigation;

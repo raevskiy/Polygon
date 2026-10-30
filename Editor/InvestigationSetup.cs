@@ -158,7 +158,7 @@ namespace KopliSoft.EditorTools
         }
 
         // Like GameObject.Find("/a/b"), but also finds inactive objects.
-        private static GameObject FindInScene(UnityEngine.SceneManagement.Scene scene, string path)
+        internal static GameObject FindInScene(UnityEngine.SceneManagement.Scene scene, string path)
         {
             var parts = path.TrimStart('/').Split(new[] { '/' }, 2);
             foreach (var root in scene.GetRootGameObjects())
@@ -175,7 +175,7 @@ namespace KopliSoft.EditorTools
             return null;
         }
 
-        private static T Ensure<T>(GameObject target, System.Text.StringBuilder report) where T : Component
+        internal static T Ensure<T>(GameObject target, System.Text.StringBuilder report) where T : Component
         {
             var component = target.GetComponent<T>();
             if (component == null)
@@ -186,7 +186,7 @@ namespace KopliSoft.EditorTools
             return component;
         }
 
-        private static void SetReference(Object target, string field, Object value)
+        internal static void SetReference(Object target, string field, Object value)
         {
             var serialized = new SerializedObject(target);
             var property = serialized.FindProperty(field);
@@ -366,12 +366,20 @@ namespace KopliSoft.EditorTools
         public static void RemoveFromSelected()
         {
             var selected = Selection.activeGameObject;
-            var flowchart = selected != null ? selected.GetComponent<Fungus.Flowchart>() : null;
-            if (flowchart == null)
+            if (selected == null || selected.GetComponent<Fungus.Flowchart>() == null)
             {
                 EditorUtility.DisplayDialog("Remove Fungus flowchart", "The selected object has no Fungus Flowchart.", "OK");
                 return;
             }
+            Remove(selected);
+        }
+
+        /// <summary>
+        /// Asks, then removes the flowchart of the object with all its hidden parts. Returns false if cancelled.
+        /// </summary>
+        public static bool Remove(GameObject selected)
+        {
+            var flowchart = selected.GetComponent<Fungus.Flowchart>();
 
             // Dependents first: event handlers require blocks, blocks and variables require the flowchart.
             var parts = new System.Collections.Generic.List<Component>();
@@ -385,7 +393,7 @@ namespace KopliSoft.EditorTools
                 "Remove the flowchart of '" + selected.name + "' and its " + (parts.Count - 1) + " hidden parts (blocks, commands, " +
                 "event handlers, variables)? Other components stay. Undo restores it.", "Remove", "Cancel"))
             {
-                return;
+                return false;
             }
 
             Undo.SetCurrentGroupName("Remove Fungus flowchart");
@@ -396,6 +404,7 @@ namespace KopliSoft.EditorTools
             EditorSceneManager.MarkSceneDirty(selected.scene);
             Debug.Log("[Investigation] Removed the Fungus flowchart of " + selected.name + " (" + parts.Count + " components). " +
                 "Save the scene to keep it, or Undo.", selected);
+            return true;
         }
     }
 }

@@ -50,7 +50,7 @@ namespace KopliSoft.Behaviour
         private bool trackedTargetFound;
         private int disableBehaviorCounter = 0;
 
-        // Awake, not Start: Fungus may call FollowPlan* in the same frame the NPC is activated (the "Day" flowchart),
+        // Awake, not Start: DayNightCycle may call FollowPlan* in the same frame the NPC is activated,
         // before Start has run.
         void Awake()
         {

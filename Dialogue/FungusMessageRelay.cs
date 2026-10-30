@@ -7,7 +7,7 @@ namespace KopliSoft.Dialogue
 {
     /// <summary>
     /// Repeats every Fungus "Send Message" as a C# event, so C# code can replace a Fungus "Message Received" listener
-    /// while the senders are still Fungus flowcharts (e.g. "NewDay" from the Day flowchart). Temporary, like Fungus itself.
+    /// while the senders are still Fungus flowcharts (e.g. "ProtagonistExitsAirship"). Temporary, like Fungus itself.
     /// </summary>
     public static class FungusMessageRelay
     {

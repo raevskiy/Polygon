@@ -120,6 +120,26 @@ namespace KopliSoft.Investigation.Tests
         }
 
         [Test]
+        public void WrongConclusionsWorkLikeAnyOther()
+        {
+            var definition = CaseDefinition.FromJson(@"{
+                ""id"": ""t"",
+                ""notes"": [ { ""id"": ""a"", ""title"": ""A"", ""text"": ""a"" }, { ""id"": ""b"", ""title"": ""B"", ""text"": ""b"" } ],
+                ""conclusions"": [ { ""id"": ""trap"", ""title"": ""Trap"", ""text"": ""trap"", ""requires"": [""a"", ""b""], ""wrong"": true, ""startsTasks"": [""chase""] } ],
+                ""tasks"": [ { ""id"": ""chase"", ""title"": ""Chase"", ""text"": ""chase"" } ]
+            }");
+            var file = new CaseFile(definition);
+            file.AddNote("a");
+            file.AddNote("b");
+
+            var result = file.Combine(new[] { "a", "b" }, Relation.Match);
+
+            Assert.AreEqual(CombineOutcome.NewConclusion, result.Outcome);
+            Assert.IsTrue(result.Conclusion.wrong);
+            Assert.IsTrue(file.IsTaskActive("chase"));
+        }
+
+        [Test]
         public void StateRoundTrips()
         {
             Collect("a", "b", "c");

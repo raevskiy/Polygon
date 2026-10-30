@@ -52,7 +52,9 @@ namespace KopliSoft.Investigation.Tests
         }
 
         /// <summary>
-        /// Plays every conversation, always taking the first choice, and expects it to finish without ink errors.
+        /// Plays every conversation and expects it to finish without ink errors. It takes the first choice it has not
+        /// taken yet; when every offered choice was taken, the last one (usually "back" or "goodbye"), so menus that loop
+        /// back to themselves are explored instead of repeated forever.
         /// </summary>
         [TestCaseSource(nameof(Knots))]
         public void KnotPlaysToTheEnd(string chapterFolder, string knot)
@@ -66,12 +68,20 @@ namespace KopliSoft.Investigation.Tests
             session.Begin(knot);
 
             var lines = 0;
+            var taken = new HashSet<string>();
             for (var step = session.Next(); step.Kind != DialogueStepKind.End; step = session.Next())
             {
-                Assert.Less(++lines, 1000, "The conversation does not end when always taking the first choice");
+                Assert.Less(++lines, 1000, "The conversation does not end when exploring its choices");
                 if (step.Kind == DialogueStepKind.Choices)
                 {
-                    session.Choose(0);
+                    var choices = step.Choices.ToList();
+                    var index = choices.FindIndex(c => !taken.Contains(c));
+                    if (index < 0)
+                    {
+                        index = choices.Count - 1;
+                    }
+                    taken.Add(choices[index]);
+                    session.Choose(index);
                 }
             }
             Assert.IsEmpty(errors, string.Join("\n", errors));
@@ -100,6 +110,30 @@ namespace KopliSoft.Investigation.Tests
         }
 
         [Test]
+        public void ValidatorWarnsWhenTheTruthDependsOnAWrongConclusion()
+        {
+            var definition = CaseDefinition.FromJson(@"{
+                ""id"": ""t"",
+                ""notes"": [ { ""id"": ""a"", ""title"": ""A"", ""text"": ""a"", ""legacyItemId"": 1 },
+                             { ""id"": ""b"", ""title"": ""B"", ""text"": ""b"", ""legacyItemId"": 2 },
+                             { ""id"": ""c"", ""title"": ""C"", ""text"": ""c"", ""legacyItemId"": 3 } ],
+                ""conclusions"": [
+                    { ""id"": ""trap"", ""title"": ""Trap"", ""text"": ""trap"", ""requires"": [""a"", ""b""], ""wrong"": true },
+                    { ""id"": ""built_on_trap"", ""title"": ""X"", ""text"": ""x"", ""requires"": [""trap"", ""c""] },
+                    { ""id"": ""fine"", ""title"": ""Y"", ""text"": ""y"", ""requires"": [""a"", ""c""] },
+                    { ""id"": ""deeper_trap"", ""title"": ""Z"", ""text"": ""z"", ""requires"": [""trap"", ""c""], ""relation"": ""contradiction"", ""wrong"": true }
+                ]
+            }");
+
+            var warnings = CaseValidator.Validate(definition, null).Where(i => i.Severity == IssueSeverity.Warning).Select(i => i.ToString()).ToList();
+
+            Assert.That(warnings, Has.Some.Contains("conclusion built_on_trap: is correct but can only be reached through wrong conclusions"));
+            Assert.That(warnings, Has.None.Contains("conclusion fine:"));
+            // Wrong conclusions may build on each other.
+            Assert.That(warnings, Has.None.Contains("conclusion deeper_trap:"));
+        }
+
+        [Test]
         public void ValidatorWarnsAboutTheCasesForbiddenWords()
         {
             var definition = CaseDefinition.FromJson(@"{ ""id"": ""t"", ""forbiddenWords"": [ ""dragon"" ],
@@ -110,6 +144,19 @@ namespace KopliSoft.Investigation.Tests
 
             Assert.That(warnings, Has.Some.Contains("note a: contains the forbidden word 'dragon'"));
             Assert.That(warnings, Has.Some.Contains("t.ink:1: contains the forbidden word 'dragon'"));
+        }
+
+        [Test]
+        public void ForbiddenWordPatternsMatchWholeWordsOnly()
+        {
+            var definition = CaseDefinition.FromJson(@"{ ""id"": ""t"", ""forbiddenWords"": [ ""/\\bXYZ\\b/"" ],
+                ""notes"": [ { ""id"": ""a"", ""title"": ""A"", ""text"": ""The XYZ is closed."", ""legacyItemId"": 1 },
+                             { ""id"": ""b"", ""title"": ""B"", ""text"": ""XYZed and xyz are fine."", ""legacyItemId"": 2 } ] }");
+
+            var warnings = CaseValidator.Validate(definition, null).Where(i => i.Severity == IssueSeverity.Warning).Select(i => i.ToString()).ToList();
+
+            Assert.That(warnings, Has.Some.Contains("note a: contains the forbidden word"));
+            Assert.That(warnings, Has.None.Contains("note b:"));
         }
 
         [Test]

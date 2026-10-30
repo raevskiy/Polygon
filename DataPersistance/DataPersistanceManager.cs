@@ -26,6 +26,12 @@ public class DataPersistanceManager : MonoBehaviour
 
     private void Start()
     {
+        if (fileName != KopliSoft.SceneControl.GameSession.SaveFileName)
+        {
+            // The title menu checks GameSession.SaveFileName to enable "Continue".
+            Debug.LogWarning("DataPersistanceManager saves to '" + fileName + "', but the title menu looks for '" +
+                KopliSoft.SceneControl.GameSession.SaveFileName + "'");
+        }
         this.dataHandler = new FileDataHandler(Application.persistentDataPath, fileName, useEncryption);
         this.dataPersistenceObjects = FindAllDataPersistenceObjects();
     }

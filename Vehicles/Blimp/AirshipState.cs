@@ -1,4 +1,5 @@
 using KopliSoft.Dialogue;
+using KopliSoft.SceneControl;
 using UnityEngine;
 
 namespace KopliSoft.Vehicles
@@ -7,7 +8,7 @@ namespace KopliSoft.Vehicles
     /// State of the airship during the chapter: landed, moored after the first night, the captain inside or out,
     /// talking to the captain unlocked. Switches the matching scene objects and keeps the state in the save game.
     /// Replaces the airship's Fungus state flowchart.
-    /// Changed by ink (airship_event) and by the Fungus messages "NewDay" and "ProtagonistExitsAirship".
+    /// Changed by ink (airship_event), the morning (DayNightCycle.NewDay) and the Fungus message "ProtagonistExitsAirship".
     /// </summary>
     public class AirshipState : MonoBehaviour, IDataPersistence
     {
@@ -46,11 +47,13 @@ namespace KopliSoft.Vehicles
             }
             Instance = this;
             FungusMessageRelay.MessageSent += OnFungusMessage;
+            DayNightCycle.NewDay += Moor;
         }
 
         void OnDestroy()
         {
             FungusMessageRelay.MessageSent -= OnFungusMessage;
+            DayNightCycle.NewDay -= Moor;
             if (Instance == this)
             {
                 Instance = null;
@@ -74,11 +77,7 @@ namespace KopliSoft.Vehicles
 
         private void OnFungusMessage(string message)
         {
-            if (message == "NewDay")
-            {
-                Moor();
-            }
-            else if (message == "ProtagonistExitsAirship")
+            if (message == "ProtagonistExitsAirship")
             {
                 CaptainDisembarks();
             }

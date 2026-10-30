@@ -153,20 +153,29 @@ namespace KopliSoft.Investigation
                 issues.Add(Error("conclusions " + string.Join(", ", group.Select(c => c.id)), "have the same relation and the same required cards"));
             }
 
-            foreach (var unreachable in UnreachableConclusions(def))
+            var reachable = ReachableCards(def, true);
+            foreach (var conclusion in def.conclusions.Where(c => !reachable.Contains(c.id)))
             {
-                issues.Add(Error("conclusion " + unreachable, "can never be reached (it depends on a missing card or on a cycle)"));
+                issues.Add(Error("conclusion " + conclusion.id, "can never be reached (it depends on a missing card or on a cycle)"));
+            }
+
+            // The truth must not depend on a red herring: a correct conclusion reachable only through wrong ones is a writing mistake.
+            var reachableWithoutWrong = ReachableCards(def, false);
+            foreach (var conclusion in def.conclusions.Where(c => !c.wrong && reachable.Contains(c.id) && !reachableWithoutWrong.Contains(c.id)))
+            {
+                issues.Add(Warning("conclusion " + conclusion.id, "is correct but can only be reached through wrong conclusions"));
             }
         }
 
-        private static IEnumerable<string> UnreachableConclusions(CaseDefinition def)
+        // Notes plus every conclusion that can be reached from them, optionally ignoring wrong conclusions.
+        private static HashSet<string> ReachableCards(CaseDefinition def, bool includeWrong)
         {
             var reachable = new HashSet<string>(def.notes.Select(n => n.id));
             bool progress = true;
             while (progress)
             {
                 progress = false;
-                foreach (var conclusion in def.conclusions)
+                foreach (var conclusion in def.conclusions.Where(c => includeWrong || !c.wrong))
                 {
                     if (!reachable.Contains(conclusion.id) && conclusion.requires.All(reachable.Contains))
                     {
@@ -175,7 +184,7 @@ namespace KopliSoft.Investigation
                     }
                 }
             }
-            return def.conclusions.Select(c => c.id).Where(id => !reachable.Contains(id));
+            return reachable;
         }
 
         // Returns the ids of notes that ink can give to the player.
@@ -284,7 +293,12 @@ namespace KopliSoft.Investigation
         {
             foreach (var word in words)
             {
-                if (texts.Any(t => t != null && t.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0))
+                // "/pattern/" is a case-sensitive regular expression (e.g. "/\bABC\b/" for a whole word);
+                // anything else matches as a case-insensitive part of a word ("Dragon" also finds "dragons").
+                var isPattern = word.Length > 2 && word.StartsWith("/") && word.EndsWith("/");
+                if (texts.Any(t => t != null && (isPattern
+                    ? Regex.IsMatch(t, word.Substring(1, word.Length - 2))
+                    : t.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)))
                 {
                     issues.Add(Warning(where, "contains the forbidden word '" + word + "'"));
                 }

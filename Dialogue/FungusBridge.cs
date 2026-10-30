@@ -19,6 +19,39 @@ namespace KopliSoft.Dialogue
             story.BindExternalFunction("fungus_message", (string message) => Flowchart.BroadcastFungusMessage(message), false);
             story.BindExternalFunction("set_active", (string path, bool active) => SetActive(path, active), false);
             story.BindExternalFunction("play_animation", (string path, string state) => PlayAnimation(path, state), false);
+            story.BindExternalFunction("change_scenery", (string path) => ChangeScenery(path), false);
+            story.BindExternalFunction("npc_teleport", (string npcPath, string waypointPath) => NpcTeleport(npcPath, waypointPath), false);
+        }
+
+        /// <summary>
+        /// Runs the ChangeOfScenery (teleport, scene streaming, time of day) on the object at the path.
+        /// </summary>
+        public static void ChangeScenery(string path)
+        {
+            var found = FindByPath(path);
+            var scenery = found != null ? found.GetComponent<KopliSoft.SceneControl.ChangeOfScenery>() : null;
+            if (scenery == null)
+            {
+                Debug.LogWarning("Ink: no ChangeOfScenery at '" + path + "'");
+                return;
+            }
+            scenery.Switch();
+        }
+
+        /// <summary>
+        /// Moves an NPC (PatrolController) to a waypoint object.
+        /// </summary>
+        public static void NpcTeleport(string npcPath, string waypointPath)
+        {
+            var npc = FindByPath(npcPath);
+            var patrol = npc != null ? npc.GetComponent<KopliSoft.Behaviour.PatrolController>() : null;
+            var waypoint = FindByPath(waypointPath);
+            if (patrol == null || waypoint == null)
+            {
+                Debug.LogWarning("Ink: npc_teleport needs a PatrolController at '" + npcPath + "' and a waypoint at '" + waypointPath + "'");
+                return;
+            }
+            patrol.Teleport(waypoint);
         }
 
         /// <summary>

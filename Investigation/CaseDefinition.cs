@@ -41,6 +41,9 @@ namespace KopliSoft.Investigation
         public List<string> requires = new List<string>();
         // A weak conclusion is correct but shallow; a better one usually supersedes it.
         public bool weak;
+        // A plausible but false conclusion (a red herring). Never shown to the player and it works like any other;
+        // it documents the trap for the writer and lets the validator check that the truth does not depend on it.
+        public bool wrong;
         public List<string> supersedes = new List<string>();
         public List<string> startsTasks = new List<string>();
         public List<string> completesTasks = new List<string>();
