@@ -1,5 +1,4 @@
 using System;
-using AC.LSky;
 using KopliSoft.Behaviour;
 using UnityEngine;
 
@@ -7,79 +6,113 @@ namespace KopliSoft.SceneControl
 {
     /// <summary>
     /// What changes between day and night: the day and night scene objects and the NPCs' patrols (plan A by day, plan B
-    /// by night). LSkyTOD says when. Also counts the days. Replaces the Fungus "Day" and "Night" flowcharts.
+    /// by night). GameClock says when; after a new or loaded game it shows the state of the clock's time.
+    /// Replaces the Fungus "Day" and "Night" flowcharts.
     /// </summary>
-    public class DayNightCycle : MonoBehaviour, IDataPersistence
+    public class DayNightCycle : MonoBehaviour
     {
         [SerializeField] private GameObject dayScene;
         [SerializeField] private GameObject nightScene;
         [SerializeField] private PatrolController[] patrols;
 
-        /// <summary>Raised each morning, after the day scene is on.</summary>
+        /// <summary>Raised each morning the clock passes, after the day scene is on.</summary>
         public static event Action NewDay;
 
-        public int DaysCounter { get; private set; }
+        public static DayNightCycle Instance { get; private set; }
 
-        private LSkyTOD timeOfDay;
+        // What is shown now. The scene is set up for the day, and the patrols start on plan A.
+        private bool showingDay = true;
 
         void Awake()
         {
-            timeOfDay = FindObjectOfType<LSkyTOD>();
-            if (timeOfDay == null)
+            if (Instance != null && Instance != this)
             {
-                Debug.LogError("DayNightCycle: no LSkyTOD in the scene", this);
+                Debug.LogError("Found multiple day night cycles in the scene");
+            }
+            Instance = this;
+            GameClock.DayStarted += OnDayStarted;
+            GameClock.NightStarted += ShowNight;
+            GameClock.TimeSet += ShowClockTime;
+        }
+
+        void Start()
+        {
+            if (GameClock.Instance == null)
+            {
+                Debug.LogError("DayNightCycle: no GameClock in the scene", this);
                 return;
             }
-            timeOfDay.DayChanged += OnDayChanged;
+            ShowClockTime();
         }
 
         void OnDestroy()
         {
-            if (timeOfDay != null)
+            if (Instance == this)
             {
-                timeOfDay.DayChanged -= OnDayChanged;
+                Instance = null;
             }
+            GameClock.DayStarted -= OnDayStarted;
+            GameClock.NightStarted -= ShowNight;
+            GameClock.TimeSet -= ShowClockTime;
         }
 
-        private void OnDayChanged(bool day)
+        private void OnDayStarted()
         {
-            if (day)
-            {
-                StartDay();
-            }
-            else
-            {
-                StartNight();
-            }
-        }
-
-        private void StartDay()
-        {
-            SetActive(nightScene, false);
-            SetActive(dayScene, true);
-            foreach (var patrol in patrols)
-            {
-                if (patrol != null)
-                {
-                    patrol.FollowPlanA();
-                }
-            }
-            DaysCounter++;
+            ShowDay();
             if (NewDay != null)
             {
                 NewDay();
             }
         }
 
-        private void StartNight()
+        // A new or loaded game: show day or night without raising a morning.
+        private void ShowClockTime()
+        {
+            var clock = GameClock.Instance;
+            if (clock == null)
+            {
+                return;
+            }
+            if (clock.Clock.IsDaytime)
+            {
+                ShowDay();
+            }
+            else
+            {
+                ShowNight();
+            }
+        }
+
+        private void ShowDay()
+        {
+            SetActive(nightScene, false);
+            SetActive(dayScene, true);
+            if (!showingDay)
+            {
+                showingDay = true;
+                foreach (var patrol in patrols)
+                {
+                    if (patrol != null)
+                    {
+                        patrol.FollowPlanA();
+                    }
+                }
+            }
+        }
+
+        private void ShowNight()
         {
             SetActive(dayScene, false);
             SetActive(nightScene, true);
-            foreach (var patrol in patrols)
+            if (showingDay)
             {
-                if (patrol != null)
+                showingDay = false;
+                foreach (var patrol in patrols)
                 {
-                    patrol.FollowPlanB();
+                    if (patrol != null)
+                    {
+                        patrol.FollowPlanB();
+                    }
                 }
             }
         }
@@ -94,16 +127,6 @@ namespace KopliSoft.SceneControl
             {
                 Debug.LogWarning("DayNightCycle: a scene reference is not set (Polygon → Time → Set Up Day Night Cycle)", this);
             }
-        }
-
-        public void LoadData(GameData data)
-        {
-            DaysCounter = data.daysCounter;
-        }
-
-        public void SaveData(ref GameData data)
-        {
-            data.daysCounter = DaysCounter;
         }
     }
 }

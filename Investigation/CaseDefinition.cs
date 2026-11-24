@@ -83,6 +83,16 @@ namespace KopliSoft.Investigation
             return JsonConvert.DeserializeObject<CaseDefinition>(json, settings);
         }
 
+        /// <summary>
+        /// Adds notes from another source (e.g. newspaper clippings). Notes whose id already exists are skipped.
+        /// </summary>
+        public void AddNotes(IEnumerable<NoteDefinition> extra)
+        {
+            var added = extra.Where(n => n.id != null && FindNote(n.id) == null).GroupBy(n => n.id).Select(g => g.First()).ToList();
+            notes.AddRange(added);
+            noteById = null;
+        }
+
         public NoteDefinition FindNote(string id)
         {
             BuildIndex();

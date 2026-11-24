@@ -7,7 +7,7 @@ using UnityEngine;
 namespace KopliSoft.EditorTools
 {
     /// <summary>
-    /// Validates the case data and ink files in Assets/Story: from the menu, and automatically whenever they change.
+    /// Validates the case data, ink files and newspaper archives in Assets/Story: from the menu, and automatically whenever they change.
     /// </summary>
     public class StoryValidation : AssetPostprocessor
     {
@@ -38,7 +38,11 @@ namespace KopliSoft.EditorTools
                 var definition = CaseDefinition.FromJson(File.ReadAllText(caseFile));
                 var inkFiles = Directory.GetFiles(chapter, "*.ink", SearchOption.AllDirectories)
                     .Select(p => new InkSourceFile(p.Replace('\\', '/'), File.ReadAllText(p)));
-                issues = CaseValidator.Validate(definition, inkFiles);
+                var archives = Directory.GetFiles(chapter, "archive_*.json")
+                    .Select(p => NewspaperArchive.FromJson(File.ReadAllText(p)))
+                    .ToList();
+                issues = CaseValidator.Validate(definition, inkFiles, null, archives.SelectMany(a => a.NoteIds));
+                issues.AddRange(archives.SelectMany(a => NewspaperArchiveValidator.Validate(a, definition)));
             }
             catch (System.Exception e)
             {

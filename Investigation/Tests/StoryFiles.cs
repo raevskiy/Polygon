@@ -41,6 +41,16 @@ namespace KopliSoft.Investigation.Tests
             return CaseDefinition.FromJson(File.ReadAllText(Directory.GetFiles(chapterFolder, "case_*.json").Single()));
         }
 
+        /// <summary>
+        /// The chapter's newspaper archives (archive_*.json), usually none or one.
+        /// </summary>
+        public static List<NewspaperArchive> LoadArchives(string chapterFolder)
+        {
+            return Directory.GetFiles(chapterFolder, "archive_*.json")
+                .Select(p => NewspaperArchive.FromJson(File.ReadAllText(p)))
+                .ToList();
+        }
+
         public static List<InkSourceFile> InkFiles(string chapterFolder)
         {
             return Directory.GetFiles(chapterFolder, "*.ink", SearchOption.AllDirectories)

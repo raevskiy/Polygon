@@ -68,6 +68,38 @@ namespace KopliSoft.EditorTools
             EditorUtility.DisplayDialog("Day night cycle", report.ToString(), "OK");
         }
 
+        /// <summary>Adds the GameClock to /Time, taking the length of a day from the sky (LSkyTOD's Day In Seconds). Undoable.</summary>
+        [MenuItem("Polygon/Time/Add Game Clock")]
+        public static void AddGameClock()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            var time = InvestigationSetup.FindInScene(scene, TimePath);
+            if (time == null)
+            {
+                EditorUtility.DisplayDialog("Game clock", "Open the Chapter1 scene first (" + TimePath + " not found).", "OK");
+                return;
+            }
+            Undo.SetCurrentGroupName("Add game clock");
+            var report = new System.Text.StringBuilder();
+            var clock = InvestigationSetup.Ensure<GameClock>(time, report);
+            var sky = Object.FindObjectOfType<AC.LSky.LSkyTOD>(true);
+            if (sky != null && sky.dayInSeconds > 0)
+            {
+                var serialized = new SerializedObject(clock);
+                serialized.FindProperty("realMinutesPerDay").floatValue = sky.dayInSeconds / 60f;
+                serialized.ApplyModifiedProperties();
+                report.AppendLine("A day takes " + sky.dayInSeconds / 60f + " real minutes, as on " + sky.name + ".");
+            }
+            else
+            {
+                report.AppendLine("WARNING: no LSkyTOD found; the sky will not follow the clock.");
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            report.AppendLine("Save the scene.");
+            Debug.Log(report.ToString());
+            EditorUtility.DisplayDialog("Game clock", report.ToString(), "OK");
+        }
+
         private static List<PatrolController> Patrols(Flowchart flowchart, System.Text.StringBuilder report)
         {
             var result = new List<PatrolController>();

@@ -34,5 +34,7 @@ public class GameData
         storageItems = new Dictionary<string, StorageItemData[]>();
 
         timeOfDay = 18;
+        // The chapter's first day, as the day of the month.
+        daysCounter = 4;
     }
 }

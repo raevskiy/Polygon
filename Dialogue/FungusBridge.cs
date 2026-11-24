@@ -51,7 +51,8 @@ namespace KopliSoft.Dialogue
                 Debug.LogWarning("Ink: npc_teleport needs a PatrolController at '" + npcPath + "' and a waypoint at '" + waypointPath + "'");
                 return;
             }
-            patrol.Teleport(waypoint);
+            // Called right after change_scenery, the NPC should move while the screen is black too.
+            KopliSoft.SceneControl.ScreenFader.RunBehindFade(() => patrol.Teleport(waypoint));
         }
 
         /// <summary>

@@ -58,27 +58,31 @@ namespace KopliSoft.Investigation
         private static readonly Regex Identifier = new Regex(@"\b\w+\s*\([^)]*\)|\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b");
         private static readonly Regex SpeakerPrefix = new Regex(@"^\s*(?:[*+]\s*)*(?:\[[^\]]*\]\s*)?([A-Z][A-Za-z0-9_]*)\s*:\s");
 
-        public static List<ValidationIssue> Validate(CaseDefinition definition, IEnumerable<InkSourceFile> inkFiles, IEnumerable<string> forbiddenWords = null)
+        /// <param name="otherNoteSources">Ids of notes obtained outside ink, e.g. written down from a newspaper archive.</param>
+        public static List<ValidationIssue> Validate(CaseDefinition definition, IEnumerable<InkSourceFile> inkFiles, IEnumerable<string> forbiddenWords = null,
+            IEnumerable<string> otherNoteSources = null)
         {
             var issues = new List<ValidationIssue>();
             // Words that must not appear in player-facing text come from the case data (forbiddenWords), not from code.
             var words = (forbiddenWords ?? definition.forbiddenWords ?? new List<string>()).ToList();
             var inkList = (inkFiles ?? Enumerable.Empty<InkSourceFile>()).ToList();
 
-            ValidateDefinition(definition, words, issues);
+            var quotedNotes = new HashSet<string>(otherNoteSources ?? Enumerable.Empty<string>());
+            ValidateDefinition(definition, words, quotedNotes, issues);
             var usedNotes = ValidateInk(definition, inkList, words, issues);
+            usedNotes.UnionWith(quotedNotes);
 
             foreach (var note in definition.notes)
             {
                 if (note.id != null && !usedNotes.Contains(note.id) && !note.legacyItemId.HasValue)
                 {
-                    issues.Add(Warning("note " + note.id, "is never offered in ink (#note or add_note) and has no legacyItemId, so it cannot be obtained"));
+                    issues.Add(Warning("note " + note.id, "is never offered in ink (#note or add_note) or another source and has no legacyItemId, so it cannot be obtained"));
                 }
             }
             return issues;
         }
 
-        private static void ValidateDefinition(CaseDefinition def, List<string> words, List<ValidationIssue> issues)
+        private static void ValidateDefinition(CaseDefinition def, List<string> words, HashSet<string> quotedNotes, List<ValidationIssue> issues)
         {
             // Notes and conclusions are both cards and share one id space.
             CheckIds(def.notes.Select(n => n.id).Concat(def.conclusions.Select(c => c.id)), "card", issues);
@@ -95,7 +99,11 @@ namespace KopliSoft.Investigation
                 var where = "note " + note.id;
                 RequireText(note.title, where, "title", issues);
                 RequireText(note.text, where, "text", issues);
-                CheckWords(where, words, issues, note.title, note.text, note.source);
+                // A note from another source (a newspaper) quotes it, and that source is checked by its own rules.
+                if (!quotedNotes.Contains(note.id))
+                {
+                    CheckWords(where, words, issues, note.title, note.text, note.source);
+                }
             }
 
             foreach (var task in def.tasks)
@@ -254,7 +262,7 @@ namespace KopliSoft.Investigation
             return index >= 0 ? line.Substring(0, index) : line;
         }
 
-        private static void CheckIds(IEnumerable<string> ids, string kind, List<ValidationIssue> issues)
+        internal static void CheckIds(IEnumerable<string> ids, string kind, List<ValidationIssue> issues)
         {
             foreach (var group in ids.GroupBy(id => id ?? string.Empty))
             {
@@ -273,7 +281,7 @@ namespace KopliSoft.Investigation
             }
         }
 
-        private static void CheckRef(bool exists, string where, string kind, string id, List<ValidationIssue> issues)
+        internal static void CheckRef(bool exists, string where, string kind, string id, List<ValidationIssue> issues)
         {
             if (!exists)
             {
@@ -281,7 +289,7 @@ namespace KopliSoft.Investigation
             }
         }
 
-        private static void RequireText(string value, string where, string field, List<ValidationIssue> issues)
+        internal static void RequireText(string value, string where, string field, List<ValidationIssue> issues)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -289,7 +297,7 @@ namespace KopliSoft.Investigation
             }
         }
 
-        private static void CheckWords(string where, List<string> words, List<ValidationIssue> issues, params string[] texts)
+        internal static void CheckWords(string where, List<string> words, List<ValidationIssue> issues, params string[] texts)
         {
             foreach (var word in words)
             {
@@ -313,12 +321,12 @@ namespace KopliSoft.Investigation
             }
         }
 
-        private static ValidationIssue Error(string where, string message)
+        internal static ValidationIssue Error(string where, string message)
         {
             return new ValidationIssue(IssueSeverity.Error, where, message);
         }
 
-        private static ValidationIssue Warning(string where, string message)
+        internal static ValidationIssue Warning(string where, string message)
         {
             return new ValidationIssue(IssueSeverity.Warning, where, message);
         }

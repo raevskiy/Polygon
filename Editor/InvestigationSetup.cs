@@ -19,6 +19,7 @@ namespace KopliSoft.EditorTools
         private const string SayDialogPath = "/Story/DialogBoxes/DefaultSayDialog";
         private const string CaseJsonPath = "Assets/Story/Chapter1/case_chapter1.json";
         private const string InkJsonPath = "Assets/Story/Chapter1/chapter1.json";
+        private const string ArchiveJsonPath = "Assets/Story/Chapter1/archive_chapter1.json";
 
         [MenuItem("Polygon/Investigation/Set Up Open Chapter1 Scene")]
         public static void SetUpScene()
@@ -43,7 +44,7 @@ namespace KopliSoft.EditorTools
             Undo.SetCurrentGroupName("Set up investigation");
             var report = new System.Text.StringBuilder();
 
-            // /Story/Investigation with the manager, the runner and the debug notebook.
+            // /Story/Investigation with the manager, the runner, the debug notebook and the newspaper reader.
             var storyRoot = FindInScene(scene, StoryRootPath);
             var investigation = FindInScene(scene, StoryRootPath + "/" + InvestigationName);
             if (investigation == null)
@@ -60,9 +61,20 @@ namespace KopliSoft.EditorTools
             var manager = Ensure<InvestigationManager>(investigation, report);
             SetReference(manager, "caseJson", caseJson);
             SetReference(manager, "inkJson", inkJson);
+            var archiveJson = AssetDatabase.LoadAssetAtPath<TextAsset>(ArchiveJsonPath);
+            if (archiveJson != null)
+            {
+                SetReference(manager, "archiveJson", archiveJson);
+            }
 
             var runner = Ensure<InkDialogueRunner>(investigation, report);
             Ensure<NotebookDebugWindow>(investigation, report);
+
+            // The newspaper reader, if the chapter has an archive.
+            if (archiveJson != null)
+            {
+                Ensure<NewspaperReaderWindow>(investigation, report);
+            }
 
             // The write-down button: reuse the one the old WriteDown component shows.
             // The say dialog is the one carrying the old WriteDown component; the path is only a fallback.

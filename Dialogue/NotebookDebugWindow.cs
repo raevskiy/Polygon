@@ -22,7 +22,8 @@ namespace KopliSoft.Dialogue
         void Update()
         {
             var runner = InkDialogueRunner.Instance;
-            if (GameInput.GetDown(GameAction.Notebook) && (runner == null || !runner.IsRunning) && InvestigationManager.Instance != null)
+            if (GameInput.GetDown(GameAction.Notebook) && (runner == null || !runner.IsRunning) && !NewspaperReaderWindow.IsOpen
+                && InvestigationManager.Instance != null)
             {
                 open = !open;
                 if (open)

@@ -1,5 +1,4 @@
-﻿using AC.LSky;
-using KopliSoft.Behaviour;
+﻿using KopliSoft.Behaviour;
 using Opsive.ThirdPersonController;
 using System.Collections;
 using UnityEngine;
@@ -22,10 +21,12 @@ namespace KopliSoft.SceneControl
         private GameObject[] charactersToTeleport;
         [SerializeField]
         private GameObject[] teleports;
+        [Tooltip("Moves the clock forward to this time of day in hours, e.g. 7.98 to sleep until 7:58 (next day if needed). -1: no change")]
         [SerializeField]
         private float time = -1f;
+        [Tooltip("Fade to black around the change, when it concerns the player")]
         [SerializeField]
-        private Fungus.Flowchart flowchart;
+        private bool fadeScreen = true;
 
 
         [SerializeField]
@@ -34,13 +35,11 @@ namespace KopliSoft.SceneControl
         private LayerMask triggerLayerMask = (1 << LayerManager.Enemy) | (1 << LayerManager.Player);
 
         private SceneController sceneController;
-        private LSkyTOD timeOfDay;
         private GameObject collidedGameObject;
 
         void Start()
         {
             sceneController = FindObjectOfType<SceneController>();
-            timeOfDay = FindObjectOfType<LSkyTOD>();
         }
 
         private void OnTriggerEnter(Collider other)
@@ -54,22 +53,59 @@ namespace KopliSoft.SceneControl
 
         public void Switch()
         {
-            if (flowchart != null)
+            if (fadeScreen && ConcernsPlayer())
             {
-                flowchart.ExecuteBlock("Before");
+                ScreenFader.Run(Apply);
             }
+            else
+            {
+                Apply();
+            }
+        }
+
+        private bool ConcernsPlayer()
+        {
+            if (switchOnTriggerEnter)
+            {
+                return IsPlayer(collidedGameObject);
+            }
+            // A change that teleports nobody still changes what the player sees.
+            if (charactersToTeleport.Length == 0)
+            {
+                return true;
+            }
+            foreach (GameObject character in charactersToTeleport)
+            {
+                if (IsPlayer(character))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsPlayer(GameObject character)
+        {
+            return character != null && character.layer == LayerManager.Player;
+        }
+
+        private void Apply()
+        {
             if (time >= 0)
             {
-                timeOfDay.SetTime(time);
+                if (GameClock.Instance != null)
+                {
+                    GameClock.Instance.SkipTo(time);
+                }
+                else
+                {
+                    Debug.LogError(name + ": ChangeOfScenery sets the time, but there is no GameClock in the scene", this);
+                }
             }
 
             Deactivate();
             Activate();
             Teleport();
-            if (flowchart != null)
-            {
-                flowchart.ExecuteBlock("After");
-            }
         }
 
         private void Deactivate()
