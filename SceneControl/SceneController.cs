@@ -38,6 +38,7 @@ namespace KopliSoft.SceneControl
             airship.transform.position = data.airshipPosition;
             airship.transform.rotation = data.airshipRotation;
 
+            KopliSoft.Game.CharacterPlacement.ForgetMovingPlatform(protagonist);
         }
 
         public void SaveData(ref GameData data)

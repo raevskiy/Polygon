@@ -36,8 +36,12 @@ namespace KopliSoft.Interaction
         private RigidbodyCharacterController controller;
         private NavMeshAgentBridge agentBridge;
         private Transform interviewer;
+        // Something else the person looks at for a while during the conversation (null: the interviewer).
+        private Transform focus;
         private Coroutine facing;
         private Vector3 destination;
+
+        protected override string DefaultHint { get { return "Talk"; } }
 
         protected abstract bool HasConversation();
         protected abstract void StartConversation();
@@ -86,6 +90,7 @@ namespace KopliSoft.Interaction
                     navMeshAgent.isStopped = true;
                     navMeshAgent.ResetPath();
                     interviewer = m_InteractorGameObject.transform;
+                    focus = null;
                     facing = StartCoroutine(FaceInterviewer());
                 }
                 StartConversation();
@@ -108,7 +113,8 @@ namespace KopliSoft.Interaction
             while (true)
             {
                 yield return wait;
-                var direction = Vector3.ProjectOnPlane(interviewer.position - person.position, Vector3.up);
+                var lookAt = focus != null ? focus : interviewer;
+                var direction = Vector3.ProjectOnPlane(lookAt.position - person.position, Vector3.up);
                 if (direction.sqrMagnitude < 0.0001f)
                 {
                     continue;
@@ -142,8 +148,18 @@ namespace KopliSoft.Interaction
             }
         }
 
+        /// <summary>
+        /// During the conversation, turns the person towards another object (e.g. something it is shown), or back to the
+        /// interviewer with null. Does nothing if the person does not turn to the interviewer at all.
+        /// </summary>
+        public void Face(Transform target)
+        {
+            focus = target;
+        }
+
         private void StopFacingInterviewer()
         {
+            focus = null;
             if (facing != null)
             {
                 StopCoroutine(facing);

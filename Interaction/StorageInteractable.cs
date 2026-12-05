@@ -22,14 +22,22 @@ namespace KopliSoft.Interaction
             }
         }
 
-        protected override void OnTriggerExit(Collider other)
+        protected override void OnInteractorLeft(Transform interactor)
         {
-            base.OnTriggerExit(other);
-            if (other.transform.Equals(m_Interactor) && storageInventory != null && storageInventory.IsStorageOpened())
+            if (storageInventory != null && storageInventory.IsStorageOpened())
             {
                 storageInventory.CloseStorage();
-                m_Interactor.GetComponentInChildren<StorageInventory>().CloseStorage();
+                var own = interactor != null ? interactor.GetComponentInChildren<StorageInventory>() : null;
+                if (own != null)
+                {
+                    own.CloseStorage();
+                }
             }
+        }
+
+        protected override string DefaultHint
+        {
+            get { return pickpocketLevel > 0 ? "Pickpocket" : lockLevel > 0 ? "Pick the lock" : "Open"; }
         }
 
         public override bool CanInteract()

@@ -21,6 +21,91 @@ namespace KopliSoft.Dialogue
             story.BindExternalFunction("play_animation", (string path, string state) => PlayAnimation(path, state), false);
             story.BindExternalFunction("change_scenery", (string path) => ChangeScenery(path), false);
             story.BindExternalFunction("npc_teleport", (string npcPath, string waypointPath) => NpcTeleport(npcPath, waypointPath), false);
+            story.BindExternalFunction("npc_face", (string npcPath, string targetPath) => NpcFace(npcPath, targetPath), false);
+            story.BindExternalFunction("can_see",(string observerPath, string targetPath, float maxDistance) => (object)CanSee(observerPath, targetPath, maxDistance), true);
+        }
+
+        /// <summary>
+        /// During a conversation, turns the NPC (its ConversationInteractable) towards the object at targetPath;
+        /// an empty targetPath turns it back to the interviewer.
+        /// </summary>
+        public static void NpcFace(string npcPath, string targetPath)
+        {
+            var npc = FindByPath(npcPath);
+            var conversation = npc != null ? npc.GetComponentInChildren<KopliSoft.Interaction.ConversationInteractable>(true) : null;
+            if (conversation == null)
+            {
+                Debug.LogWarning("Ink: no ConversationInteractable at or under '" + npcPath + "'");
+                return;
+            }
+            if (string.IsNullOrEmpty(targetPath))
+            {
+                conversation.Face(null);
+                return;
+            }
+            var target = FindByPath(targetPath);
+            if (target != null)
+            {
+                conversation.Face(target.transform);
+            }
+        }
+
+        /// <summary>
+        /// True if the target is within maxDistance metres of the observer and nothing solid stands between the observer's
+        /// eyes and the target (the player does not block the view). Both are hierarchy paths; inactive objects are not seen.
+        /// </summary>
+        public static bool CanSee(string observerPath, string targetPath, float maxDistance)
+        {
+            var observer = FindByPath(observerPath);
+            var target = FindByPath(targetPath);
+            if (observer == null || target == null || !observer.activeInHierarchy || !target.activeInHierarchy)
+            {
+                return false;
+            }
+            if (Vector3.Distance(observer.transform.position, target.transform.position) > maxDistance)
+            {
+                return false;
+            }
+            var eyes = observer.transform.position + Vector3.up * 1.6f;
+            var toTarget = Centre(target) - eyes;
+            foreach (var hit in Physics.RaycastAll(eyes, toTarget.normalized, toTarget.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var hitTransform = hit.collider.transform;
+                if (!hitTransform.IsChildOf(observer.transform) && !hitTransform.IsChildOf(target.transform) && !IsPlayer(hitTransform))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // The middle of the object's solid colliders, or a metre above its origin.
+        private static Vector3 Centre(GameObject target)
+        {
+            Bounds? bounds = null;
+            foreach (var collider in target.GetComponentsInChildren<Collider>())
+            {
+                if (collider.isTrigger || !collider.enabled)
+                {
+                    continue;
+                }
+                if (bounds.HasValue)
+                {
+                    var b = bounds.Value;
+                    b.Encapsulate(collider.bounds);
+                    bounds = b;
+                }
+                else
+                {
+                    bounds = collider.bounds;
+                }
+            }
+            return bounds.HasValue ? bounds.Value.center : target.transform.position + Vector3.up;
+        }
+
+        private static bool IsPlayer(Transform transform)
+        {
+            return KopliSoft.Game.PlayerCharacter.IsPlayer(transform);
         }
 
         /// <summary>

@@ -8,6 +8,8 @@ namespace KopliSoft.Vehicles
     /// State of the airship during the chapter: landed, moored after the first night, the captain inside or out,
     /// talking to the captain unlocked. Switches the matching scene objects and keeps the state in the save game.
     /// Replaces the airship's Fungus state flowchart.
+    /// Also plays the landing (the Animator state "Landing" on this object) and resumes it when a game saved during the
+    /// landing is loaded: the animation is the only thing that moves the airship down, and its end event completes it.
     /// Changed by ink (airship_event), the morning (DayNightCycle.NewDay) and the Fungus message "ProtagonistExitsAirship".
     /// </summary>
     public class AirshipState : MonoBehaviour, IDataPersistence
@@ -32,6 +34,9 @@ namespace KopliSoft.Vehicles
 
         public static AirshipState Instance { get; private set; }
 
+        private const string LandingAnimation = "Landing";
+        private Animator animator;
+
         private AirshipSaveData state = new AirshipSaveData();
 
         public bool Moored { get { return state.moored; } }
@@ -46,6 +51,7 @@ namespace KopliSoft.Vehicles
                 Debug.LogError("Found multiple airship states in the scene");
             }
             Instance = this;
+            animator = GetComponent<Animator>();
             FungusMessageRelay.MessageSent += OnFungusMessage;
             DayNightCycle.NewDay += Moor;
         }
@@ -67,6 +73,7 @@ namespace KopliSoft.Vehicles
         {
             switch (name)
             {
+                case "landing_start": StartLanding(); return true;
                 case "landing_complete": CompleteLanding(); return true;
                 case "unlock_captain": UnlockTalkingToCaptain(); return true;
                 case "moor": Moor(); return true;
@@ -81,6 +88,48 @@ namespace KopliSoft.Vehicles
             {
                 CaptainDisembarks();
             }
+        }
+
+        /// <summary>The airship starts landing (ink, after the landing is approved).</summary>
+        public void StartLanding()
+        {
+            state.landingStarted = true;
+            PlayLanding(0f);
+        }
+
+        private void PlayLanding(float progress)
+        {
+            if (animator == null)
+            {
+                Debug.LogError("AirshipState: no Animator on the airship, it cannot land", this);
+                return;
+            }
+            // The Animator is disabled in the scene until Anna approaches the captain (AnimatorTrigger on
+            // Triggers/Captain Approached); after loading that has not happened, and Play on a disabled Animator does nothing.
+            var justEnabled = !animator.enabled;
+            animator.enabled = true;
+            if (justEnabled)
+            {
+                // Initialise it now: a Play with a start time on an Animator enabled in the same frame may start from 0.
+                animator.Update(0f);
+            }
+            animator.Play(LandingAnimation, 0, progress);
+            if (progress > 0f)
+            {
+                // Apply the resumed pose at once, so the airship is where the save put it before anyone stands on it.
+                animator.Update(0f);
+            }
+        }
+
+        // How far the landing animation has played, 0..1 (0 if it is not playing).
+        private float LandingProgress()
+        {
+            if (animator == null || !animator.isActiveAndEnabled)
+            {
+                return state.landingProgress;
+            }
+            var current = animator.GetCurrentAnimatorStateInfo(0);
+            return current.IsName(LandingAnimation) ? Mathf.Clamp01(current.normalizedTime) : 0f;
         }
 
         /// <summary>The landing animation has finished.</summary>
@@ -136,6 +185,11 @@ namespace KopliSoft.Vehicles
             {
                 ApplyTalkingToCaptain();
             }
+            if (state.landingStarted && !state.landingComplete)
+            {
+                // Saved during the landing: carry on from there; the animation's end event completes it.
+                PlayLanding(state.landingProgress);
+            }
         }
 
         public void SaveData(ref GameData data)
@@ -145,6 +199,8 @@ namespace KopliSoft.Vehicles
                 moored = state.moored,
                 captainInside = state.captainInside,
                 landingComplete = state.landingComplete,
+                landingStarted = state.landingStarted,
+                landingProgress = state.landingStarted && !state.landingComplete ? LandingProgress() : 0f,
                 talkingToCaptainUnlocked = state.talkingToCaptainUnlocked
             };
         }

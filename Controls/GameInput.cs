@@ -10,7 +10,11 @@ namespace KopliSoft.Controls
     /// </summary>
     public enum GameAction
     {
-        Notebook
+        Notebook,
+        // Opsive still reads these from its Input Manager axes ("Action", "Mount"); until it reads through GameInput,
+        // keep the defaults equal to those axes. Used by the interaction hints.
+        Interact,
+        Mount
     }
 
     /// <summary>
@@ -27,6 +31,8 @@ namespace KopliSoft.Controls
         private static readonly Dictionary<GameAction, KeyCode> Defaults = new Dictionary<GameAction, KeyCode>
         {
             { GameAction.Notebook, KeyCode.N },
+            { GameAction.Interact, KeyCode.F },
+            { GameAction.Mount, KeyCode.M },
         };
 
         private static Dictionary<GameAction, KeyCode> bindings;

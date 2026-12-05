@@ -17,7 +17,6 @@ namespace KopliSoft.Inventory
         private GameObject oldSlot;
         private Inventory inventory;
         private Transform draggedItemBox;
-        private CharacterSwitch characterSwitch;
 
         void Start()
         {
@@ -26,7 +25,6 @@ namespace KopliSoft.Inventory
             rectTransformSlot = GameObject.FindGameObjectWithTag("DraggingItem").GetComponent<RectTransform>();
             inventory = transform.parent.parent.parent.GetComponent<Inventory>();
             draggedItemBox = GameObject.FindGameObjectWithTag("DraggingItem").transform;
-            characterSwitch = GameObject.FindGameObjectWithTag("Characters").GetComponent<CharacterSwitch>();
         }
 
         public void OnDrag(PointerEventData data)
@@ -633,10 +631,11 @@ namespace KopliSoft.Inventory
 
         private Vector3 FindDropPosition()
         {
-            Transform drop = characterSwitch.GetCurrentCharacter().transform.Find("Drop");
+            Transform player = KopliSoft.Game.PlayerCharacter.Current.transform;
+            Transform drop = player.Find("Drop");
             if (drop == null)
             {
-                drop = characterSwitch.GetCurrentCharacter().transform;
+                drop = player;
             }
             return drop.position;
         }

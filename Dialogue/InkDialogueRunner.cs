@@ -158,7 +158,9 @@ namespace KopliSoft.Dialogue
             }
             // Fade when done, like Fungus' Say command: the line disappears once clicked unless another line follows,
             // so a menu is shown without the previous line still on screen.
-            dialog.Say(line.Text, true, true, true, true, false, null, OnLineComplete);
+            // "<smiles>" would break the Fungus typewriter (it hides untyped letters with a colour tag), so stage directions
+            // are shown as "(smiles)" in italics.
+            dialog.Say(StageDirections.Format(line.Text, "{i}", "{/i}"), true, true, true, true, false, null, OnLineComplete);
         }
 
         private void OnLineComplete()

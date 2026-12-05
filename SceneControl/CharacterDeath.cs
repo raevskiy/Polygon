@@ -9,25 +9,14 @@ namespace Opsive.ThirdPersonController
     {
         [SerializeField]
         private bool missionCriticalCharacter;
-        private CharacterSwitch characterSwitch;
-
-        void Start()
-        {
-            characterSwitch = FindObjectOfType<CharacterSwitch>();
-        }
-
         public override void Spawn()
         {
-            transform.SetParent(characterSwitch.transform);
+            transform.SetParent(KopliSoft.Game.PlayerCharacter.Container);
 
             if (missionCriticalCharacter)
             {
                 Destroy(GameObject.Find("Menu UI"));
                 SceneManager.LoadSceneAsync("Title", LoadSceneMode.Single);
-            }
-            else if (characterSwitch.GetCurrentCharacter() == gameObject)
-            {
-                characterSwitch.Switch();
             }
         }
     }

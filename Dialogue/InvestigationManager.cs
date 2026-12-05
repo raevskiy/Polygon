@@ -103,6 +103,8 @@ namespace KopliSoft.Dialogue
                 }
                 return (object)(name ?? action);
             }, true);
+            // is_demo(): true in the demo build (GameEdition), which keeps the player out of the town.
+            Story.BindExternalFunction("is_demo", () => (object)GameEdition.IsDemo, true);
             // day(), hour(), minute(), now(), spend_time(minutes): the game's time (GameClock).
             InkClockBindings.Bind(Story, CurrentClock, minutes =>
             {

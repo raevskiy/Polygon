@@ -22,6 +22,10 @@ public class GameData
     public string inkState;
     // The airship (KopliSoft.Vehicles.AirshipState).
     public AirshipSaveData airship;
+    // Characters' weapons, ammo and health (KopliSoft.Game.CharacterState), by CharacterState id.
+    public Dictionary<string, CharacterSaveData> characters;
+    // NPCs' positions and patrol plans (KopliSoft.Behaviour.PatrolController), by hierarchy path.
+    public Dictionary<string, NpcSaveData> npcs;
 
     public GameData()
     {
@@ -32,6 +36,8 @@ public class GameData
         airshipRotation = Quaternion.Euler(0, 200f, 0);
 
         storageItems = new Dictionary<string, StorageItemData[]>();
+        characters = new Dictionary<string, CharacterSaveData>();
+        npcs = new Dictionary<string, NpcSaveData>();
 
         timeOfDay = 18;
         // The chapter's first day, as the day of the month.

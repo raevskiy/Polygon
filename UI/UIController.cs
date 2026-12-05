@@ -9,24 +9,20 @@ namespace KopliSoft.UI
     public class UIController : MonoBehaviour
     {
         [SerializeField]
-        private CharacterSwitch characterSwitch;
-        [SerializeField]
         private InventoryController inventoryConroller;
 
         private int guiCounter = 0;
-        private int[] characterInputCounter;
+        // Gameplay input of the player character is blocked while this is above 0 (UI open).
+        private int inputCounter = 0;
 
         void Start()
         {
-            characterInputCounter = new int[characterSwitch.characters.Length];
             BlockSignals.OnBlockStart += OnBlockStart;
             BlockSignals.OnBlockEnd += OnBlockEnd;
             Inventory.Inventory.InventoryOpen += InventoryOpened;
             Inventory.Inventory.InventoryClose += InventoryClosed;
             ShowPanels.PanelOpenedEvent += IncreaseAllCounters;
             ShowPanels.PanelClosedEvent += DecreaseAllCounters;
-            BlimpOnboarding.EnterVehicleEvent += IncreaseInputCounter;
-            BlimpOnboarding.ExitVehicleEvent += DecreaseInputCounter;
             ModalUI.Opened += OnModalOpened;
             ModalUI.Closed += OnModalClosed;
         }
@@ -87,26 +83,14 @@ namespace KopliSoft.UI
         private void IncreaseAllCounters()
         {
             guiCounter++;
-            characterInputCounter[characterSwitch.GetCurrentCharacterIndex()]++;
+            inputCounter++;
             OnCountersIncreased();
         }
 
         private void DecreaseAllCounters()
         {
             guiCounter--;
-            characterInputCounter[characterSwitch.GetCurrentCharacterIndex()]--;
-            OnCountersDecreased();
-        }
-
-        private void IncreaseInputCounter()
-        {
-            characterInputCounter[characterSwitch.GetCurrentCharacterIndex()]++;
-            OnCountersIncreased();
-        }
-
-        private void DecreaseInputCounter()
-        {
-            characterInputCounter[characterSwitch.GetCurrentCharacterIndex()]--;
+            inputCounter--;
             OnCountersDecreased();
         }
 
@@ -116,11 +100,10 @@ namespace KopliSoft.UI
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
-                characterSwitch.SetLocked(true);
             }
-            if (characterInputCounter[characterSwitch.GetCurrentCharacterIndex()] == 1)
+            if (inputCounter == 1)
             {
-                Opsive.ThirdPersonController.EventHandler.ExecuteEvent(characterSwitch.GetCurrentCharacter(), "OnAllowGameplayInput", false);
+                Opsive.ThirdPersonController.EventHandler.ExecuteEvent(KopliSoft.Game.PlayerCharacter.Current, "OnAllowGameplayInput", false);
             }
         }
 
@@ -130,11 +113,10 @@ namespace KopliSoft.UI
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
-                characterSwitch.SetLocked(false);
             }
-            if (characterInputCounter[characterSwitch.GetCurrentCharacterIndex()] == 0)
+            if (inputCounter == 0)
             {
-                Opsive.ThirdPersonController.EventHandler.ExecuteEvent(characterSwitch.GetCurrentCharacter(), "OnAllowGameplayInput", true);
+                Opsive.ThirdPersonController.EventHandler.ExecuteEvent(KopliSoft.Game.PlayerCharacter.Current, "OnAllowGameplayInput", true);
                 Input.ResetInputAxes();
             }
         }
